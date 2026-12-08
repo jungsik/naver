@@ -1,4 +1,4 @@
-import os, re, sqlite3, hashlib, html, logging
+import os, re, sqlite3, hashlib, html, logging, json
 from datetime import datetime, timezone
 from urllib.parse import quote_plus
 import feedparser
@@ -169,10 +169,27 @@ def report_summary():
     cats = "\n".join([f"• {c}: {n}건" for c, n in rows]) or "• 신규 항목 없음"
     return f"📊 최근 30일 탐색 요약\n{cats}\n\n직접 기록한 적립 포인트: {points:,}P"
 
+def export_dashboard():
+    """최근 90일 수집 항목을 GitHub Pages 대시보드용 JSON으로 내보냅니다."""
+    os.makedirs("site", exist_ok=True)
+    con = connect()
+    rows = con.execute("""SELECT title, url, category, source, published, first_seen
+                          FROM items
+                          WHERE substr(first_seen, 1, 10) >= date('now','-90 days')
+                          ORDER BY first_seen DESC LIMIT 500""").fetchall()
+    con.close()
+    items = [{"title": r[0], "url": r[1], "category": r[2], "source": r[3],
+              "published": r[4], "first_seen": r[5]} for r in rows]
+    payload = {"updated_at": datetime.now(timezone.utc).isoformat(),
+               "count": len(items), "items": items}
+    with open("site/data.json", "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+
 def main():
     logging.basicConfig(level=logging.INFO)
     items = collect_google_news() + collect_naver_search()
     fresh = save_new(items)
+    export_dashboard()
     telegram_send(build_message(fresh))
     telegram_send(report_summary())
     logging.info("collected=%d new=%d", len(items), len(fresh))
