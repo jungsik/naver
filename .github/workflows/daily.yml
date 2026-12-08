@@ -1,0 +1,51 @@
+name: Npay Point Hunter
+
+on:
+  schedule:
+    - cron: "0 23 * * *" # 매일 한국시간 08:00
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npay-point-hunter
+  cancel-in-progress: false
+
+jobs:
+  hunt:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Restore SQLite state
+        uses: actions/cache/restore@v4
+        with:
+          path: data/points.db
+          key: npay-point-db-${{ github.run_id }}
+          restore-keys: |
+            npay-point-db-
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run point discovery
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          NAVER_CLIENT_ID: ${{ secrets.NAVER_CLIENT_ID }}
+          NAVER_CLIENT_SECRET: ${{ secrets.NAVER_CLIENT_SECRET }}
+        run: python main.py
+
+      - name: Save SQLite state
+        uses: actions/cache/save@v4
+        with:
+          path: data/points.db
+          key: npay-point-db-${{ github.run_id }}
