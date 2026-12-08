@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111827">
+<title>Npay 포인트 이벤트 탐색기</title>
+<style>
+:root{color-scheme:light;--bg:#f4f6fa;--card:#fff;--ink:#172033;--muted:#667085;--line:#e7eaf0;--accent:#1769e0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif}
+header{background:#111827;color:white;padding:28px 18px}main{max-width:1050px;margin:auto;padding:22px 16px 50px}
+h1{font-size:25px;margin:0 0 8px}.sub{color:#cbd5e1;font-size:14px}.stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.stat{background:#263449;border-radius:12px;padding:10px 14px;font-size:13px}.stat b{font-size:19px;display:block}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.toolbar input,.toolbar select{background:white;border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit}
+.toolbar input{flex:1;min-width:190px}.toolbar select{min-width:130px}
+.notice{background:#fff8e6;border:1px solid #f4dfaa;padding:12px 14px;border-radius:10px;color:#795b16;font-size:13px;line-height:1.6}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;min-height:185px}
+.tag{font-size:12px;color:var(--accent);font-weight:700}.card h2{font-size:16px;line-height:1.45;margin:0}.meta{font-size:12px;color:var(--muted);line-height:1.6;margin-top:auto}
+a.go{display:inline-block;text-decoration:none;background:var(--accent);color:white;padding:9px 12px;border-radius:9px;font-size:13px;font-weight:650;width:max-content}
+.empty{background:white;border:1px dashed #cbd5e1;padding:35px;text-align:center;border-radius:14px;color:var(--muted);grid-column:1/-1}
+footer{color:var(--muted);font-size:12px;margin-top:24px}
+</style>
+</head>
+<body>
+<header><main>
+<h1>네이버페이 포인트 이벤트 탐색기</h1>
+<div class="sub">공개 검색 결과에서 출석체크·포인트 이벤트·쇼핑 적립 정보를 모아 보여줍니다.</div>
+<div class="stats"><div class="stat"><b id="total">-</b>수집된 링크</div><div class="stat"><b id="updated">-</b>최근 업데이트</div></div>
+</main></header>
+<main>
+<div class="notice">안내: 여기에 표시되는 링크는 공개 뉴스·검색 결과입니다. 실제 광고 링크, 공식 이벤트, 적립 대상 여부를 보장하지 않습니다. 참여 조건과 기간을 원문에서 확인하고, 광고 클릭·응모·구매는 직접 진행하세요.</div>
+<div class="toolbar">
+<input id="search" type="search" placeholder="이벤트명 또는 출처 검색">
+<select id="category"><option value="">전체 카테고리</option><option>출석체크</option><option>이벤트</option><option>쇼핑</option></select>
+</div>
+<section id="cards" class="cards"><div class="empty">목록을 불러오는 중입니다...</div></section>
+<footer>최근 90일 수집 항목 중 최대 500건을 표시합니다. 수집된 링크는 원문 확인이 필요하며 포인트 적립을 보장하지 않습니다.</footer>
+</main>
+<script>
+let allItems=[];
+const $=id=>document.getElementById(id);
+function render(){
+ const q=$("search").value.trim().toLowerCase(), cat=$("category").value;
+ const filtered=allItems.filter(x=>(!cat||x.category===cat)&&(!q||((x.title||"")+" "+(x.source||"")).toLowerCase().includes(q)));
+ $("cards").innerHTML="";
+ if(!filtered.length){$("cards").innerHTML='<div class="empty">조건에 맞는 항목이 없습니다.</div>';return;}
+ for(const x of filtered){
+  const card=document.createElement("article");card.className="card";
+  const tag=document.createElement("div");tag.className="tag";tag.textContent=x.category||"기타";
+  const h=document.createElement("h2");h.textContent=x.title||"제목 없음";
+  const meta=document.createElement("div");meta.className="meta";meta.textContent=(x.source||"출처 미상")+" · 발견 "+(x.first_seen||"").slice(0,10);
+  const a=document.createElement("a");a.className="go";a.href=x.url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="원문 페이지 열기";
+  card.append(tag,h,meta,a);$("cards").append(card);
+ }
+}
+async function init(){
+ try{
+  const r=await fetch("./data.json?ts="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error("데이터 파일을 찾을 수 없습니다.");
+  const data=await r.json();allItems=data.items||[];
+  $("total").textContent=allItems.length;
+  $("updated").textContent=data.updated_at?new Date(data.updated_at).toLocaleString("ko-KR"):"정보 없음";
+  render();
+ }catch(e){$("cards").innerHTML='<div class="empty">아직 데이터가 없습니다. GitHub Actions에서 워크플로를 한 번 실행해 주세요.<br>'+e.message+'</div>';}
+}
+$("search").addEventListener("input",render);$("category").addEventListener("change",render);init();
+</script>
+</body></html>
